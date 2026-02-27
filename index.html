@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>V-Day Racer 💘</title>
+  <style>
+    :root { --w: 420px; --h: 700px; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: #0b0b10;
+      color: #fff;
+
+      /* IMPORTANT: keeps the logo box visible (no hidden below fold) */
+      display: flex;
+      justify-content: center;
+      align-items: center;;
+      min-height: 100vh;
+      padding: 18px 0;
+    }
+
+    .wrap { width: min(var(--w), 92vw); }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 10px 0 8px;
+      font-size: 14px;
+      opacity: 0.95;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      border-radius: 16px;
+      background: #111;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      display: block;
+    }
+
+    /* Logo picker: NO headings, NO text — just 4 logo images */
+    .picker {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .logoRow{
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .logoBtn{
+      background: #2a2a3a;
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 14px;
+      padding: 14px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .logoBtn:hover { filter: brightness(1.06); }
+    .logoBtn.selected {
+      border-color: rgba(255,59,141,0.9);
+      box-shadow: 0 0 0 3px rgba(255,59,141,0.15);
+    }
+
+    .logoBtn img{
+      width: 140px;
+      height: 80px;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 10px rgba(0,0,0,0.35));
+      pointer-events: none; /* makes clicking the button easier */
+      user-select: none;
+    }
+
+    .overlay {
+     position: fixed;
+     inset: 0;
+     display: none;          /* THIS IS IMPORTANT */
+     place-items: center;    /* this only works with grid */
+     background: rgba(0,0,0,0.65);
+     padding: 20px;
+    }
+    .card {
+      width: min(560px, 92vw);
+      background: #12121a;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+      text-align: center;
+    }
+    .card h2 { margin: 6px 0 10px; font-size: 22px; }
+    .card p { margin: 0 0 12px; opacity: 0.92; line-height: 1.4; }
+    .card img {
+      width: 100%;
+      max-height: 320px;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: #0d0d12;
+    }
+    .btns { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+    button.action {
+      background: #ff3b8d;
+      color: #fff;
+      border: 0;
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 650;
+    }
+    button.secondary { background: #2a2a3a; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>❤️ V-Day Racer</div>
+      <div>
+        <span id="time">00:00</span> •
+        <span id="score">0</span>
+      </div>
+    </div>
+
+    <canvas id="game" width="420" height="700"></canvas>
+
+    <!-- ONLY 4 LOGOS (no text) -->
+    <div class="picker" id="picker">
+      <div class="logoRow">
+        <button class="logoBtn" id="brand-lambo" type="button">
+          <img src="images/lamborghini.png" alt="Lamborghini logo">
+        </button>
+        <button class="logoBtn" id="brand-ferrari" type="button">
+          <img src="images/ferrari.png" alt="Ferrari logo">
+        </button>
+        <button class="logoBtn" id="brand-rolls" type="button">
+          <img src="images/rollsroyce.png" alt="Rolls-Royce logo">
+        </button>
+        <button class="logoBtn" id="brand-bugatti" type="button">
+          <img src="images/bugatti.png" alt="Bugatti logo">
+        </button>
+      </div>
+    </div>
+  </div>
+
+  
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h2 id="resultTitle"></h2>
+    <p id="resultText"></p>
+    <img id="resultImg" alt="Surprise" style="display:none;" />
+
+    <div class="btns">
+      <button class="action" id="playAgain">Play again</button>
+      <button class="action secondary" id="closeOverlay">Close</button>
+    </div>
+  </div>
+
+  <!-- Reveal Button -->
+  <button class="action" id="revealBtn" style="display:none;">
+    Click here 💘
+  </button>
+
+  <!-- Surprise Image -->
+  <img id="resultImg" alt="Surprise" style="display:none;" />
+
+  <div class="btns">
+    <button class="action" id="playAgain">Play again</button>
+    <button class="action secondary" id="closeOverlay">Close</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const FINISH_TIME_SEC = 20;
+
+  const WIN_MESSAGES = [
+   "Yay! I hope you're having the best day! You're the most amazing guy ever.",
+    "You're my safest place. I am the luckiest girl in the whole world.",
+    "I would choose you again and again, a million times. Thank you for making me smile every day.",
+    "You make everything feel better just by being you. I’m so grateful for you.",
+    "You truly mean the world to me. Thank you for making me blush every day.",
+    "All my favorite days ever since I met you have been with you.",
+    "You make me feel loved in ways I didn’t even know I needed.",
+    "No matter what happens, I’m always happiest when I’m with you.",
+    "You make my life calmer, brighter, and so much more beautiful.",
+    "Out of everyone in this world, I’m so thankful I got lucky enough to end up with you."
+  ];
+
+  const LOSE_MESSAGES = [
+    "You're still cute when you crash, Try again, ahaha",
+  ];
+
+  const SURPRISE_IMAGES = [
+  "images/IMG_0823.jpg",
+  "images/IMG_1180.jpg",
+  "images/IMG_1375.jpg",
+  "images/IMG_1432.jpg",
+  "images/IMG_1442.jpg",
+  "images/IMG_8543.jpg",
+  "images/IMG_9310.jpg",
+  "images/IMG_9452.jpg",
+  "images/IMG_9751.jpg",
+  "images/img.jpg"
+  ];
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  const timeEl = document.getElementById("time");
+  const scoreEl = document.getElementById("score");
+
+  const overlay = document.getElementById("overlay");
+  const resultTitle = document.getElementById("resultTitle");
+  const resultText = document.getElementById("resultText");
+  const resultImg = document.getElementById("resultImg");
+  const playAgainBtn = document.getElementById("playAgain");
+  const closeOverlayBtn = document.getElementById("closeOverlay");
+
+  const picker = document.getElementById("picker");
+
+  const brandButtons = [
+    document.getElementById("brand-lambo"),
+    document.getElementById("brand-ferrari"),
+    document.getElementById("brand-rolls"),
+    document.getElementById("brand-bugatti")
+  ];
+
+  // Preload logos for drawing on canvas
+  const brandLogos = {};
+  const logoSources = {
+    lambo: "images/lamborghini.png",
+    ferrari: "images/ferrari.png",
+    rolls: "images/rollsroyce.png",
+    bugatti: "images/bugatti.png"
+  };
+  for (const key in logoSources) {
+    const img = new Image();
+    img.src = logoSources[key];
+    brandLogos[key] = img;
+  }
+
+  // Game state
+  let running = false;
+  let lastTs = 0;
+  let elapsed = 0;
+  let score = 0;
+  let paused = true;
+  let finished = false;
+  let crashed = false;
+
+  // Which logo is stamped on the car
+  let selectedBrand = null;
+
+  // Road settings
+  const W = canvas.width, H = canvas.height;
+  const road = { x: 70, w: W - 140 };
+  const laneCount = 3;
+  const laneW = road.w / laneCount;
+
+  // Player car
+  const player = { w: 46, h: 78, x: 0, y: H - 120, lane: 1 };
+  player.x = road.x + player.lane * laneW + (laneW - player.w)/2;
+
+  // Obstacles
+  const enemies = [];
+  let spawnTimer = 0;
+
+  // One lane change per press
+  const keys = new Set();
+  let canChangeLane = true;
+
+  function drawRoad(t) {
+    ctx.fillStyle = "#0d0d12";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = "#151521";
+    ctx.fillRect(road.x, 0, road.w, H);
+
+    ctx.fillStyle = "#2b2b3b";
+    ctx.fillRect(road.x - 6, 0, 6, H);
+    ctx.fillRect(road.x + road.w, 0, 6, H);
+
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.lineWidth = 3;
+
+    const dashH = 36;
+    const gap = 26;
+    const speed = 280;
+    const offset = (t * speed) % (dashH + gap);
+
+    for (let i = 1; i < laneCount; i++) {
+      const lx = road.x + i * laneW;
+      for (let y = -offset; y < H; y += dashH + gap) {
+        ctx.beginPath();
+        ctx.moveTo(lx, y);
+        ctx.lineTo(lx, y + dashH);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function roundedRect(x,y,w,h,r) {
+    const rr = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+rr,y);
+    ctx.arcTo(x+w,y,x+w,y+h,rr);
+    ctx.arcTo(x+w,y+h,x,y+h,rr);
+    ctx.arcTo(x,y+h,x,y,rr);
+    ctx.arcTo(x,y,x+w,y,rr);
+    ctx.closePath();
+  }
+
+  function laneX(lane, w) {
+    return road.x + lane * laneW + (laneW - w)/2;
+  }
+
+  function drawEnemy(car) {
+    ctx.fillStyle = "#6b6bff";
+    roundedRect(car.x, car.y, car.w, car.h, 12);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    roundedRect(car.x+8, car.y+10, car.w-16, 18, 8);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.fillRect(car.x+6, car.y+car.h-12, 10, 6);
+    ctx.fillRect(car.x+car.w-16, car.y+car.h-12, 10, 6);
+  }
+
+  function drawPlayer(car) {
+    // Car body
+    ctx.fillStyle = "#ff3b8d";
+    roundedRect(car.x, car.y, car.w, car.h, 12);
+    ctx.fill();
+
+    // windshield
+    ctx.fillStyle = "rgba(255,255,255,0.20)";
+    roundedRect(car.x+8, car.y+10, car.w-16, 18, 8);
+    ctx.fill();
+
+    // lights
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.fillRect(car.x+6, car.y+car.h-12, 10, 6);
+    ctx.fillRect(car.x+car.w-16, car.y+car.h-12, 10, 6);
+
+    // logo decal
+    if (selectedBrand) {
+      const logo = brandLogos[selectedBrand];
+      if (logo) {
+        const padX = 10;
+        const maxW = car.w - padX*2;
+        const maxH = 22;
+
+        const aspect = (logo.naturalWidth || 1) / (logo.naturalHeight || 1);
+        let drawW = maxW;
+        let drawH = drawW / aspect;
+        if (drawH > maxH) { drawH = maxH; drawW = drawH * aspect; }
+
+        const x = car.x + (car.w - drawW)/2;
+        const y = car.y + 34;
+
+        ctx.fillStyle = "rgba(0,0,0,0.22)";
+        roundedRect(x - 4, y - 3, drawW + 8, drawH + 6, 8);
+        ctx.fill();
+
+        ctx.drawImage(logo, x, y, drawW, drawH);
+      }
+    }
+  }
+
+  function spawnEnemy() {
+    const lane = Math.floor(Math.random() * laneCount);
+    enemies.push({
+      w: 46, h: 78,
+      lane,
+      x: laneX(lane, 46),
+      y: -100,
+      vy: 220 + Math.random()*160
+    });
+  }
+
+  function aabb(a,b) {
+    return (
+      a.x < b.x + b.w &&
+      a.x + a.w > b.x &&
+      a.y < b.y + b.h &&
+      a.y + a.h > b.y
+    );
+  }
+
+  function fmtTime(sec) {
+    const m = Math.floor(sec/60);
+    const s = Math.floor(sec%60);
+    return `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+  }
+
+  function reset() {
+    running = false;
+    paused = true;
+    finished = false;
+    crashed = false;
+    lastTs = 0;
+    elapsed = 0;
+    score = 0;
+    enemies.length = 0;
+    spawnTimer = 0;
+
+    player.lane = 1;
+    player.x = laneX(player.lane, player.w);
+
+    keys.clear();
+    canChangeLane = true;
+
+    timeEl.textContent = "00:00";
+    scoreEl.textContent = "0";
+  }
+
+  function showSurprise(kind) {
+  const messages = kind === "win" ? WIN_MESSAGES : LOSE_MESSAGES;
+  const msg = messages[Math.floor(Math.random()*messages.length)];
+
+  resultTitle.textContent = kind === "win" ? "YAY!" : "Oops-";
+
+  if (kind === "win") {
+    // 🎉 WIN → show random image
+    const img = SURPRISE_IMAGES[Math.floor(Math.random()*SURPRISE_IMAGES.length)];
+    resultText.textContent = `${msg} (Your time: ${fmtTime(elapsed)})`;
+    resultImg.src = img;
+    resultImg.style.display = "block";
+  } else {
+    // 💥 LOSE → NO image
+    resultText.textContent = msg;
+    resultImg.src = "";
+    resultImg.style.display = "none";
+  }
+
+  overlay.style.display = "grid";
+}
+
+  function hideSurprise() {
+    overlay.style.display = "none";
+    resultImg.src = "";
+  }
+
+  // START SCREEN TEXT (your exact formatting)
+  function drawStart() {
+  ctx.clearRect(0, 0, W, H);
+  drawRoad(0);
+  drawPlayer(player);
+
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.textAlign = "center";
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 20px system-ui";
+  ctx.fillText("Helloooo,", W / 2, H / 2 - 60);
+
+  ctx.font = "800 18px system-ui";
+  ctx.fillText("Happy (Our-1st-real-couple) Valentines day!", W / 2, H / 2 - 30);
+
+  ctx.font = "600 15px system-ui";
+  ctx.fillText("I love you so much <3", W / 2, H / 2);
+
+  ctx.font = "600 14px system-ui";
+  ctx.fillText("I hope you have as much fun playing this as I did making it", W / 2, H / 2 + 28);
+
+  ctx.font = "650 13px system-ui";
+  ctx.fillText("Survive 20s to unlock a surprise", W / 2, H / 2 + 60);
+
+  ctx.font = "600 13px system-ui";
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.fillText("Win to know how I feel about you", W / 2, H / 2 + 82);
+}
+
+  // Brand selection
+  function setSelected(btnIndex) {
+    const mapping = ["lambo", "ferrari", "rolls", "bugatti"];
+    selectedBrand = mapping[btnIndex];
+
+    brandButtons.forEach((b, i) => b.classList.toggle("selected", i === btnIndex));
+    drawStart();
+  }
+  brandButtons.forEach((btn, i) => btn.addEventListener("click", () => setSelected(i)));
+
+  // Input
+  window.addEventListener("keydown", (e) => {
+    if (["ArrowLeft","ArrowRight","a","d","A","D"," "].includes(e.key)) e.preventDefault();
+
+    if (e.key === " ") {
+      if (!selectedBrand) return;
+      if (!running) { running = true; paused = false; picker.style.display = "none"; requestAnimationFrame(loop); }
+      else paused = !paused;
+    }
+    keys.add(e.key);
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keys.delete(e.key);
+    if (["ArrowLeft","ArrowRight","a","d","A","D"].includes(e.key)) canChangeLane = true;
+  });
+
+  playAgainBtn.addEventListener("click", () => {
+    hideSurprise();
+    reset();
+    running = true;
+    paused = false;
+    picker.style.display = "none";
+    requestAnimationFrame(loop);
+  });
+
+  closeOverlayBtn.addEventListener("click", () => hideSurprise());
+
+  function loop(ts) {
+    if (!running) return;
+
+    if (paused) {
+      drawRoad(elapsed);
+      enemies.forEach(drawEnemy);
+      drawPlayer(player);
+
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(0,0,W,H);
+      ctx.fillStyle = "#fff";
+      ctx.font = "700 22px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText("Paused", W/2, H/2);
+      ctx.font = "500 14px system-ui";
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.fillText("Press SPACE to resume", W/2, H/2 + 22);
+
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.033, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    elapsed += dt;
+    timeEl.textContent = fmtTime(elapsed);
+    score += Math.floor(dt * 100);
+    scoreEl.textContent = score.toString();
+
+    // Lane movement (one step per press)
+    if (canChangeLane) {
+      if (keys.has("ArrowLeft") || keys.has("a") || keys.has("A")) {
+        player.lane = Math.max(0, player.lane - 1);
+        canChangeLane = false;
+      } else if (keys.has("ArrowRight") || keys.has("d") || keys.has("D")) {
+        player.lane = Math.min(laneCount - 1, player.lane + 1);
+        canChangeLane = false;
+      }
+    }
+
+    // Smooth x toward lane center
+    const targetX = laneX(player.lane, player.w);
+    player.x += (targetX - player.x) * Math.min(1, dt * 14);
+
+    // Spawn enemies
+    spawnTimer -= dt;
+    const difficulty = Math.min(1.4, 0.7 + elapsed/25);
+    if (spawnTimer <= 0) {
+      spawnEnemy();
+      spawnTimer = (0.8 / difficulty) + Math.random()*0.35;
+    }
+
+    // Move enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      enemies[i].y += enemies[i].vy * dt * difficulty;
+      if (enemies[i].y > H + 120) enemies.splice(i, 1);
+    }
+
+    // Crash?
+    for (const e of enemies) {
+      if (aabb(player, e)) {
+        crashed = true;
+        running = false;
+        showSurprise("crash");
+        break;
+      }
+    }
+
+    // Win?
+    if (!crashed && elapsed >= FINISH_TIME_SEC && !finished) {
+      finished = true;
+      running = false;
+      showSurprise("win");
+    }
+
+    // Draw
+    drawRoad(elapsed);
+    enemies.forEach(drawEnemy);
+    drawPlayer(player);
+
+    // Progress bar
+    const pct = Math.min(1, elapsed / FINISH_TIME_SEC);
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillRect(14, 14, W - 28, 10);
+    ctx.fillStyle = "rgba(255,59,141,0.9)";
+    ctx.fillRect(14, 14, (W - 28) * pct, 10);
+
+    requestAnimationFrame(loop);
+  }
+
+  // Init
+  reset();
+  drawStart();
+
+  // Click-to-start (after logo chosen)
+  canvas.addEventListener("click", () => {
+    if (!selectedBrand) return;
+    if (!running) {
+      running = true;
+      paused = false;
+      picker.style.display = "none";
+      requestAnimationFrame(loop);
+    }
+  });
+})();
+</script>
+</body>
+</html>
